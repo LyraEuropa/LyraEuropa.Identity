@@ -1,3 +1,13 @@
+```text
+██╗██████╗ ███████╗███╗   ██╗████████╗██╗████████╗██╗   ██╗
+██║██╔══██╗██╔════╝████╗  ██║╚══██╔══╝██║╚══██╔══╝╚██╗ ██╔╝
+██║██║  ██║█████╗  ██╔██╗ ██║   ██║   ██║   ██║    ╚████╔╝
+██║██║  ██║██╔══╝  ██║╚██╗██║   ██║   ██║   ██║     ╚██╔╝
+██║██████╔╝███████╗██║ ╚████║   ██║   ██║   ██║      ██║
+╚═╝╚═════╝ ╚══════╝╚═╝  ╚═══╝   ╚═╝   ╚═╝   ╚═╝      ╚═╝
+      Accounts  ·  Sessions  ·  Two-factor  ·  Roles
+```
+
 # LyraEuropa.Identity
 
 Accounts, sign-in, sessions, two-factor sign-in, optional organizations, roles and resource permissions for
@@ -10,6 +20,13 @@ ASP.NET Core and Blazor WebAssembly, in three packages that share one version.
 | `LyraEuropa.Identity.Contracts` | Requests, responses, routes, error codes and claim types, no dependency | both |
 
 The front end never references the server package, so no database or hashing code reaches the browser.
+
+```powershell
+dotnet add package LyraEuropa.Identity          # ASP.NET Core back end (brings LyraEuropa.Identity.Contracts)
+dotnet add package LyraEuropa.Identity.Blazor   # Blazor WebAssembly front end (brings LyraEuropa.Identity.Contracts)
+```
+
+The packages target `net10.0` and `net11.0`.
 
 ## Status
 
