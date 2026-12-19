@@ -1,0 +1,147 @@
+@page "/admin/roles"
+@attribute [Authorize(Policy = IdentityClientPolicies.Administrator)]
+@inject IdentityAdminClient Admin
+
+<section class="oe-identity oe-identity-admin-roles">
+    <h1>Roles</h1>
+
+    @if (_roles is not null)
+    {
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">Role</th>
+                    <th scope="col">Permissions</th>
+                    <th scope="col">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var role in _roles)
+                {
+                    <tr>
+                        <td>@role.Name</td>
+                        <td>@string.Join(", ", role.Permissions)</td>
+                        <td>
+                            <button type="button" disabled="@_busy" @onclick="() => Edit(role)">Edit</button>
+                            <button type="button" disabled="@_busy" @onclick="() => DeleteAsync(role)">Delete</button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+
+    <section aria-labelledby="oe-identity-role-form">
+        <h2 id="oe-identity-role-form">@(_editing is null ? "New role" : $"Edit {_editing.Name}")</h2>
+        <form @onsubmit="SaveAsync" @onsubmit:preventDefault>
+            <p>
+                <label for="oe-identity-role-name">Name</label>
+                <input id="oe-identity-role-name" required @bind="_name" />
+            </p>
+            @if (_permissions is not null)
+            {
+                <fieldset>
+                    <legend>Permissions</legend>
+                    @foreach (var permission in _permissions)
+                    {
+                        <label>
+                            <input type="checkbox" checked="@_selected.Contains(permission)" @onchange="eventArgs => Toggle(permission, eventArgs)" />
+                            @permission
+                        </label>
+                    }
+                </fieldset>
+            }
+            <p>
+                <button type="submit" aria-busy="@Aria.Busy(_busy)" disabled="@_busy">Save</button>
+                @if (_editing is not null)
+                {
+                    <button type="button" @onclick="Reset">Cancel</button>
+                }
+            </p>
+        </form>
+    </section>
+
+    @if (_error is not null)
+    {
+        <p role="alert">@IdentityMessages.Describe(_error)</p>
+    }
+</section>
+
+@code {
+    private readonly HashSet<string> _selected = new(StringComparer.Ordinal);
+    private List<RoleSummary>? _roles;
+    private List<string>? _permissions;
+    private RoleSummary? _editing;
+    private string _name = string.Empty;
+    private string? _error;
+    private bool _busy;
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        var permissions = await Admin.ListPermissionsAsync();
+        _permissions = permissions.Value;
+        _error ??= permissions.ErrorCode;
+    }
+
+    private async Task LoadAsync()
+    {
+        var result = await Admin.ListRolesAsync();
+        _error = result.ErrorCode;
+        _roles = result.Value ?? _roles;
+    }
+
+    private void Edit(RoleSummary role)
+    {
+        _editing = role;
+        _name = role.Name;
+        _selected.Clear();
+        _selected.UnionWith(role.Permissions);
+    }
+
+    private void Reset()
+    {
+        _editing = null;
+        _name = string.Empty;
+        _selected.Clear();
+    }
+
+    private void Toggle(string permission, ChangeEventArgs eventArgs)
+    {
+        if (eventArgs.Value is true)
+        {
+            _selected.Add(permission);
+        }
+        else
+        {
+            _selected.Remove(permission);
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        _busy = true;
+        var request = new SaveRoleRequest(_name, _selected.Order(StringComparer.Ordinal).ToList());
+        var result = _editing is null ? await Admin.CreateRoleAsync(request) : await Admin.UpdateRoleAsync(_editing.Id, request);
+        _busy = false;
+        _error = result.ErrorCode;
+        if (result.Succeeded)
+        {
+            Reset();
+            await LoadAsync();
+        }
+    }
+
+    private async Task DeleteAsync(RoleSummary role)
+    {
+        _busy = true;
+        var result = await Admin.DeleteRoleAsync(role.Id);
+        _busy = false;
+        _error = result.ErrorCode;
+        if (result.Succeeded)
+        {
+            await LoadAsync();
+        }
+    }
+}

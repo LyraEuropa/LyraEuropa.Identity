@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+  <PropertyGroup>
+    <!-- The browser hot reload agent asks dotnet watch for its settings; under a plain run nobody serves them and the
+         browser logs a 404 at every load. The agent and its browser module are built in only when dotnet watch builds the demo. -->
+    <WasmEnableHotReload Condition="'$(DotNetWatchBuild)' != 'true'">false</WasmEnableHotReload>
+    <EnableHotReloadInRuntimeConfigDevFile Condition="'$(DotNetWatchBuild)' != 'true'">false</EnableHotReloadInRuntimeConfigDevFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" />
+    <ProjectReference Include="../../src/LyraEuropa.Identity.Blazor/LyraEuropa.Identity.Blazor.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,4 @@
+{
+  "$comment": "Shipped source files not yet fully covered: lines never run and branch outcomes never taken. The list may only shrink; a file absent from it must be fully covered. Rewritten by eng/Test-Coverage.ps1 -UpdateBaseline.",
+  "files": []
+}

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Runs the first half of Fixture.Shared::Decide: alone, it scores 70 (complexity 20, half its lines run). -->
+<coverage line-rate="0.5" branch-rate="1">
+  <packages>
+    <package name="Fixture">
+      <classes>
+        <class name="Fixture.Shared" filename="Shared.cs">
+          <methods>
+            <method name="Decide" signature="(System.Int32)" complexity="20">
+              <lines><line number="1" hits="1" /><line number="2" hits="1" /><line number="3" hits="0" /><line number="4" hits="0" /></lines>
+            </method>
+          </methods>
+        </class>
+      </classes>
+    </package>
+  </packages>
+</coverage>

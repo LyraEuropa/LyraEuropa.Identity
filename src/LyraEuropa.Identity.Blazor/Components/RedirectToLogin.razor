@@ -1,0 +1,35 @@
+@* Navigation guard: put it in the NotAuthorized slot of AuthorizeRouteView. A signed-in user without the right
+   sees the message instead of being sent to the sign-in page again. *@
+@inject NavigationManager Navigation
+@inject IOptions<LyraIdentityClientOptions> Options
+
+<AuthorizeView>
+    <Authorized>
+        <p role="alert">You do not have access to this page.</p>
+    </Authorized>
+    <NotAuthorized>
+        <p>Redirecting to the sign-in page.</p>
+    </NotAuthorized>
+</AuthorizeView>
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        // Fails here, before the view renders, with a message that names this component and its fix.
+        var authenticationState = AuthenticationState ?? throw new InvalidOperationException(
+            $"{nameof(RedirectToLogin)} needs a cascading Task<AuthenticationState>: register AddCascadingAuthenticationState() "
+            + "or wrap the router in CascadingAuthenticationState.");
+        var state = await authenticationState;
+        if (state.User.Identity?.IsAuthenticated == true)
+        {
+            return;
+        }
+
+        var returnUrl = "/" + Navigation.ToBaseRelativePath(Navigation.Uri);
+        Navigation.NavigateTo($"{Options.Value.LoginPath}?returnUrl={Uri.EscapeDataString(returnUrl)}");
+    }
+}

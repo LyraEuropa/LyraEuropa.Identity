@@ -1,0 +1,4 @@
+{
+  "$comment": "Methods of the shipped assemblies admitted above a CRAP score of 30, each with its reason. Only lookup tables and parsers whose every branch is a form of the grammar belong here. complexity is the ceiling: eng/Test-Crap.ps1 fails when the method exceeds it, when the method drops below it (lower the ceiling) and when the exception no longer serves.",
+  "exceptions": []
+}

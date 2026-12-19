@@ -1,0 +1,131 @@
+@page "/account/login"
+@inject IdentityApiClient Api
+@inject NavigationManager Navigation
+@inject IOptions<LyraIdentityClientOptions> Options
+
+<section class="oe-identity oe-identity-login">
+    <h1>Sign in</h1>
+
+    @if (_twoFactorToken is null)
+    {
+        <EditForm Model="_credentials" OnValidSubmit="SignInAsync" FormName="oe-identity-login">
+            <p>
+                <label for="oe-identity-email">E-mail address</label>
+                <InputText id="oe-identity-email" type="email" autocomplete="username" required @bind-Value="_credentials.Email" />
+            </p>
+            <p>
+                <label for="oe-identity-password">Password</label>
+                <InputText id="oe-identity-password" type="password" autocomplete="current-password" required @bind-Value="_credentials.Password" />
+            </p>
+            <p><button type="submit" aria-busy="@Aria.Busy(_busy)" disabled="@_busy">Sign in</button></p>
+        </EditForm>
+        <nav aria-label="Account">
+            <ul>
+                @if (_features?.PasswordResetAvailable == true)
+                {
+                    <li><a href="@IdentityPagePaths.ForgotPassword">Forgot your password?</a></li>
+                }
+                @if (_features?.RegistrationOpen == true)
+                {
+                    <li><a href="@IdentityPagePaths.Register">Create an account</a></li>
+                }
+            </ul>
+        </nav>
+    }
+    else
+    {
+        <EditForm Model="_second" OnValidSubmit="CompleteAsync" FormName="oe-identity-login-two-factor">
+            <p>Enter the code shown by your authenticator application, or one of your recovery codes.</p>
+            <p>
+                <label for="oe-identity-code">Code</label>
+                <InputText id="oe-identity-code" autocomplete="one-time-code" required @bind-Value="_second.Code" />
+            </p>
+            <p><button type="submit" aria-busy="@Aria.Busy(_busy)" disabled="@_busy">Continue</button></p>
+        </EditForm>
+        <p><button type="button" class="oe-identity-login-back" disabled="@_busy" @onclick="UseAnotherAccount">Use another account</button></p>
+    }
+
+    @if (_error is not null)
+    {
+        <p role="alert">@IdentityMessages.DescribeForTwoFactorSignIn(_error)</p>
+    }
+</section>
+
+@code {
+    private readonly CredentialsModel _credentials = new();
+    private readonly CodeModel _second = new();
+    private IdentityFeatures? _features;
+    private string? _twoFactorToken;
+    private string? _error;
+    private bool _busy;
+
+    /// <summary>Local address to open after the sign-in.</summary>
+    [SupplyParameterFromQuery]
+    public string? ReturnUrl { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync() => _features = (await Api.GetFeaturesAsync()).Value;
+
+    private async Task SignInAsync()
+    {
+        _busy = true;
+        var result = await Api.LoginAsync(new LoginRequest(_credentials.Email, _credentials.Password));
+        _busy = false;
+        _credentials.Password = string.Empty;
+        Handle(result);
+    }
+
+    private async Task CompleteAsync()
+    {
+        _busy = true;
+        var result = await Api.LoginTwoFactorAsync(new TwoFactorLoginRequest(_twoFactorToken!, _second.Code));
+        _busy = false;
+        _second.Code = string.Empty;
+        Handle(result);
+
+        // An expired or used second-step token, a lock or a disabled account cannot succeed with another code: the sign-in
+        // starts again from the password.
+        if (result.ErrorCode is IdentityErrorCodes.InvalidToken or IdentityErrorCodes.LockedOut or IdentityErrorCodes.AccountDisabled)
+        {
+            _twoFactorToken = null;
+        }
+    }
+
+    private void UseAnotherAccount()
+    {
+        _twoFactorToken = null;
+        _second.Code = string.Empty;
+        _credentials.Email = string.Empty;
+        _credentials.Password = string.Empty;
+        _error = null;
+    }
+
+    private void Handle(IdentityCallResult<LoginResult> result)
+    {
+        _error = result.ErrorCode;
+        if (result.Value is not { } login)
+        {
+            return;
+        }
+
+        if (login.RequiresTwoFactor)
+        {
+            _twoFactorToken = login.TwoFactorToken;
+            return;
+        }
+
+        Navigation.NavigateTo(LocalReturnUrl.OrFallback(ReturnUrl, Options.Value.HomePath));
+    }
+
+    private sealed class CredentialsModel
+    {
+        public string Email { get; set; } = string.Empty;
+
+        public string Password { get; set; } = string.Empty;
+    }
+
+    private sealed class CodeModel
+    {
+        public string Code { get; set; } = string.Empty;
+    }
+}

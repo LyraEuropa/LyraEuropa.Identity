@@ -1,0 +1,84 @@
+@page "/notes"
+@attribute [Authorize]
+@inject IHttpClientFactory HttpClientFactory
+@inject CurrentOrganization Current
+
+<h1>Notes</h1>
+<p>
+    Notes of @(Current.Id is null ? "the application" : "the selected organization").
+    Reading needs <code>notes.read</code>, writing needs <code>notes.write</code>.
+</p>
+
+@if (_status is not null)
+{
+    <p role="alert">@_status</p>
+}
+
+@if (_notes is not null)
+{
+    <ul>
+        @foreach (var note in _notes)
+        {
+            <li>@note.Title <small>(@note.Id)</small></li>
+        }
+    </ul>
+}
+
+<form @onsubmit="AddAsync" @onsubmit:preventDefault>
+    <label for="demo-note-title">New note</label>
+    <input id="demo-note-title" required @bind="_title" />
+    <button type="submit">Add</button>
+</form>
+
+<form @onsubmit="OpenAsync" @onsubmit:preventDefault>
+    <label for="demo-note-id">Open one note by identifier</label>
+    <input id="demo-note-id" @bind="_openId" />
+    <button type="submit">Open</button>
+</form>
+@if (_opened is not null)
+{
+    <p role="status">@_opened</p>
+}
+
+@code {
+    private List<NoteView>? _notes;
+    private string _title = string.Empty;
+    private string _openId = string.Empty;
+    private string? _status;
+    private string? _opened;
+
+    /// <inheritdoc />
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private HttpClient Api => HttpClientFactory.CreateClient("Demo");
+
+    private async Task LoadAsync()
+    {
+        using var response = await Api.GetAsync("api/notes");
+        _status = response.IsSuccessStatusCode ? null : $"Reading refused: HTTP {(int)response.StatusCode}.";
+        _notes = response.IsSuccessStatusCode ? await response.Content.ReadFromJsonAsync<List<NoteView>>() : null;
+    }
+
+    private async Task AddAsync()
+    {
+        using var response = await Api.PostAsJsonAsync("api/notes", new NoteView(Guid.Empty, _title));
+        if (!response.IsSuccessStatusCode)
+        {
+            _status = $"Writing refused: HTTP {(int)response.StatusCode}.";
+            return;
+        }
+
+        _title = string.Empty;
+        await LoadAsync();
+    }
+
+    private async Task OpenAsync()
+    {
+        using var response = await Api.GetAsync($"api/notes/{Uri.EscapeDataString(_openId.Trim())}");
+        _opened = response.IsSuccessStatusCode
+            ? $"Opened: {(await response.Content.ReadFromJsonAsync<NoteView>())?.Title}"
+            : $"Opening refused: HTTP {(int)response.StatusCode}.";
+    }
+
+    private sealed record NoteView(Guid Id, string Title);
+}

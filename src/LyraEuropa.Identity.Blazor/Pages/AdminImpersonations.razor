@@ -1,0 +1,94 @@
+@page "/admin/impersonations"
+@attribute [Authorize(Policy = IdentityClientPolicies.Administrator)]
+@inject IdentityImpersonationClient Impersonation
+
+<section class="oe-identity oe-identity-admin-impersonations">
+    <h1>Impersonations</h1>
+    <p>Every time someone viewed the application as another user, newest first.</p>
+
+    @if (_page is not null)
+    {
+        <p>Records: @_page.Total.</p>
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">Started</th>
+                    <th scope="col">By</th>
+                    <th scope="col">Viewed as</th>
+                    <th scope="col">Organization</th>
+                    <th scope="col">Reason</th>
+                    <th scope="col">Address</th>
+                    <th scope="col">Ended</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var record in _page.Items)
+                {
+                    <tr>
+                        <td>@Utc(record.StartedAt)</td>
+                        <td>@record.ActorEmail</td>
+                        <td>@record.TargetEmail</td>
+                        <td>@(record.OrganizationId?.ToString() ?? "None")</td>
+                        <td>@record.Reason</td>
+                        <td>@(record.IpAddress ?? "Unknown")</td>
+                        <td>@Ended(record)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <nav aria-label="Pages">
+            <button type="button" disabled="@(_skip == 0 || _busy)" @onclick="() => MoveAsync(-PageSize)">Previous</button>
+            <button type="button" disabled="@(_skip + PageSize >= _page.Total || _busy)" @onclick="() => MoveAsync(PageSize)">Next</button>
+        </nav>
+    }
+
+    @if (_error is not null)
+    {
+        <p role="alert">@IdentityMessages.Describe(_error)</p>
+    }
+</section>
+
+@code {
+    private const int PageSize = 25;
+    private PagedResult<ImpersonationRecord>? _page;
+    private string? _error;
+    private int _skip;
+    private bool _busy;
+
+    private static readonly IReadOnlyDictionary<string, string> EndReasons = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        [ImpersonationEndReasons.Stopped] = "stopped",
+        [ImpersonationEndReasons.SignedOut] = "signed out",
+        [ImpersonationEndReasons.Expired] = "time ran out",
+        [ImpersonationEndReasons.SessionEnded] = "session ended",
+        [ImpersonationEndReasons.NoLongerAllowed] = "no longer allowed",
+        [ImpersonationEndReasons.Replaced] = "replaced by another",
+        [ImpersonationEndReasons.Disabled] = "impersonation turned off",
+    };
+
+    /// <inheritdoc />
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private Task MoveAsync(int delta)
+    {
+        _skip = Math.Max(0, _skip + delta);
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _busy = true;
+        var result = await Impersonation.ListAsync(null, _skip, PageSize);
+        _busy = false;
+        _error = result.ErrorCode;
+        _page = result.Value ?? _page;
+    }
+
+    private static string Utc(DateTimeOffset value) =>
+        value.ToUniversalTime().ToString("yyyy-MM-dd HH:mm 'UTC'", System.Globalization.CultureInfo.InvariantCulture);
+
+    private static string Ended(ImpersonationRecord record) => record.EndedAt is { } ended ? $"{Utc(ended)}, {Reason(record.EndReason)}" : "Running";
+
+    // A reason this page does not know (a newer server) is shown as the server wrote it.
+    private static string Reason(string? code) => code is not null && EndReasons.TryGetValue(code, out var text) ? text : code ?? "ended";
+}

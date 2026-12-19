@@ -1,0 +1,204 @@
+@page "/account/organizations"
+@attribute [Authorize]
+@inject IdentityOrganizationClient Client
+@inject CurrentOrganization Current
+@inject IdentitySession Session
+@inject IdentityApiClient Api
+
+<section class="oe-identity oe-identity-organizations">
+    <h1>Organizations</h1>
+
+    @if (Current.Id is not null)
+    {
+        <p><button type="button" class="oe-identity-organization-none" @onclick="WorkInNoOrganizationAsync">Work in no organization</button></p>
+    }
+
+    @if (_mine is not null)
+    {
+        @if (_mine.Count == 0)
+        {
+            <p>You belong to no organization yet.</p>
+        }
+        else
+        {
+            <table>
+                <thead>
+                    <tr>
+                        <th scope="col">Organization</th>
+                        <th scope="col">Your roles</th>
+                        <th scope="col">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var organization in _mine)
+                    {
+                        <tr aria-current="@(Current.Id == organization.OrganizationId ? "true" : null)">
+                            <td>@organization.Name</td>
+                            <td>@string.Join(", ", organization.Roles)</td>
+                            <td>
+                                <button type="button" disabled="@(Current.Id == organization.OrganizationId)" @onclick="() => Current.Select(organization.OrganizationId)">Work in it</button>
+                                <button type="button" @onclick="() => ShowMembersAsync(organization)">Members</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    }
+
+    @if (_shown is not null && _members is not null)
+    {
+        <section aria-labelledby="oe-identity-members">
+            <h2 id="oe-identity-members">Members of @_shown.Name</h2>
+            <ul>
+                @foreach (var member in _members)
+                {
+                    <li>
+                        @member.DisplayName (@member.Email) @string.Join(", ", member.Roles)
+                        <button type="button" disabled="@_busy" @onclick="() => RemoveAsync(member)">Remove</button>
+                        @if (_impersonationEnabled && _shown.Manages && !_user.HasClaim(IdentityClaimTypes.UserId, member.UserId.ToString()))
+                        {
+                            <button type="button" disabled="@_busy" @onclick="() => _viewAs = member">View as</button>
+                        }
+                    </li>
+                }
+            </ul>
+            @if (_viewAs is not null)
+            {
+                <ViewAsForm @key="_viewAs.UserId" TargetId="_viewAs.UserId" TargetName="@_viewAs.DisplayName" TargetEmail="@_viewAs.Email"
+                            OrganizationId="_shown.OrganizationId" OnCancel="() => _viewAs = null" />
+            }
+            <form @onsubmit="AddAsync" @onsubmit:preventDefault>
+                <label for="oe-identity-member-email">Add a member by e-mail address</label>
+                <input id="oe-identity-member-email" type="email" required @bind="_newMember" />
+                <button type="submit" aria-busy="@Aria.Busy(_busy)" disabled="@_busy">Add</button>
+            </form>
+            @if (_addedAddress is not null)
+            {
+                <p role="status">If an account uses @_addedAddress, it is now a member of @_shown.Name.</p>
+            }
+        </section>
+    }
+
+    <section aria-labelledby="oe-identity-new-organization">
+        <h2 id="oe-identity-new-organization">New organization</h2>
+        <form @onsubmit="CreateAsync" @onsubmit:preventDefault>
+            <label for="oe-identity-organization-name">Name</label>
+            <input id="oe-identity-organization-name" required @bind="_newName" />
+            <button type="submit" aria-busy="@Aria.Busy(_busy)" disabled="@_busy">Create</button>
+        </form>
+    </section>
+
+    @if (_error is not null)
+    {
+        <p role="alert">@IdentityMessages.Describe(_error)</p>
+    }
+</section>
+
+@code {
+    private List<OrganizationMembership>? _mine;
+    private OrganizationMembership? _shown;
+    private List<OrganizationMemberSummary>? _members;
+    private string _newName = string.Empty;
+    private string _newMember = string.Empty;
+    private string? _addedAddress;
+    private string? _error;
+    private bool _busy;
+    private bool _impersonationEnabled;
+    private OrganizationMemberSummary? _viewAs;
+    private ClaimsPrincipal _user = new();
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        // "View as" is offered on the other members of the organizations the user manages once the feature is on, to an administrator, or to
+        // an organization manager when the server allows organization managers to; the server still decides who may view as whom.
+        var features = (await Api.GetFeaturesAsync()).Value;
+        _user = AccessTokenClaims.ToPrincipal(await Session.GetAccessTokenAsync());
+        _impersonationEnabled = features?.ImpersonationEnabled == true
+            && (features.ImpersonationByOrganizationManagers || _user.HasClaim(IdentityClientPolicies.ClaimType, IdentityClientPolicies.AdministratorClaimValue));
+    }
+
+    private async Task LoadAsync()
+    {
+        var result = await Client.ListMineAsync();
+        _error = result.ErrorCode;
+        _mine = result.Value ?? _mine;
+    }
+
+    private async Task CreateAsync()
+    {
+        _busy = true;
+        var result = await Client.CreateAsync(new CreateOrganizationRequest(_newName));
+        _busy = false;
+        _error = result.ErrorCode;
+        if (result.Succeeded)
+        {
+            _newName = string.Empty;
+            await LoadAsync();
+        }
+    }
+
+    private async Task ShowMembersAsync(OrganizationMembership organization)
+    {
+        _shown = organization;
+        _viewAs = null;
+        _addedAddress = null;
+        var result = await Client.ListMembersAsync(organization.OrganizationId);
+        _error = result.ErrorCode;
+        _members = result.Value;
+    }
+
+    private async Task AddAsync()
+    {
+        _busy = true;
+        var address = _newMember;
+        var result = await Client.AddMemberAsync(_shown!.OrganizationId, new AddOrganizationMemberRequest(address, []));
+        _busy = false;
+        _error = result.ErrorCode;
+        if (result.Succeeded)
+        {
+            // The server answers the same whether or not an account uses the address: the reloaded list shows who joined.
+            _newMember = string.Empty;
+            await ShowMembersAsync(_shown);
+            _addedAddress = address;
+        }
+    }
+
+    private async Task RemoveAsync(OrganizationMemberSummary member)
+    {
+        _busy = true;
+        var organizationId = _shown!.OrganizationId;
+        var result = await Client.RemoveMemberAsync(organizationId, member.UserId);
+        _busy = false;
+        _error = result.ErrorCode;
+        if (!result.Succeeded)
+        {
+            return;
+        }
+
+        var user = AccessTokenClaims.ToPrincipal(await Session.GetAccessTokenAsync());
+        if (!user.HasClaim(IdentityClaimTypes.UserId, member.UserId.ToString()))
+        {
+            await ShowMembersAsync(_shown);
+            return;
+        }
+
+        // The user left the organization: the server refuses every request still scoped to it, so the selection goes first.
+        if (Current.Id == organizationId)
+        {
+            Current.Select(null);
+        }
+
+        _shown = null;
+        _members = null;
+        await LoadAsync();
+    }
+
+    private async Task WorkInNoOrganizationAsync()
+    {
+        Current.Select(null);
+        await LoadAsync();
+    }
+}

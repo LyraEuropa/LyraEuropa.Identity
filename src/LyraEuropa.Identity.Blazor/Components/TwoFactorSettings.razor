@@ -1,0 +1,127 @@
+@* Authenticator section of the profile page: set-up, current password and first code, recovery codes, turning it off. *@
+@inject IdentityApiClient Api
+
+<section aria-labelledby="oe-identity-two-factor" class="oe-identity-two-factor">
+    <h2 id="oe-identity-two-factor">Authenticator</h2>
+
+    @if (_recoveryCodes is not null)
+    {
+        <p role="status">The authenticator is on. Keep these recovery codes somewhere safe: each one works once, and they are not shown again.</p>
+        <ul class="oe-identity-recovery-codes">
+            @foreach (var recoveryCode in _recoveryCodes)
+            {
+                <li><code>@recoveryCode</code></li>
+            }
+        </ul>
+    }
+    else if (Enabled)
+    {
+        <p>The authenticator is on: sign-in asks for its code.</p>
+        <EditForm Model="_disable" OnValidSubmit="DisableAsync" FormName="oe-identity-two-factor-disable">
+            <p>
+                <label for="oe-identity-two-factor-password">Current password</label>
+                <InputText id="oe-identity-two-factor-password" type="password" autocomplete="current-password" required @bind-Value="_disable.Value" />
+            </p>
+            <p><button type="submit" aria-busy="@Aria.Busy(_busy)" disabled="@_busy">Turn the authenticator off</button></p>
+        </EditForm>
+    }
+    else if (_setup is null)
+    {
+        <p>The authenticator is off.</p>
+        <p><button type="button" aria-busy="@Aria.Busy(_busy)" disabled="@_busy" @onclick="SetupAsync">Set up an authenticator</button></p>
+    }
+    else
+    {
+        <p>Add this account to your authenticator application with the key below, then enter the code it shows.</p>
+        <dl>
+            <dt>Key</dt>
+            <dd><code>@_setup.SharedKey</code></dd>
+            <dt>Link for applications that accept it</dt>
+            <dd><code>@_setup.AuthenticatorUri</code></dd>
+        </dl>
+        <EditForm Model="_enable" OnValidSubmit="EnableAsync" FormName="oe-identity-two-factor-enable">
+            <p>
+                <label for="oe-identity-two-factor-current-password">Current password</label>
+                <InputText id="oe-identity-two-factor-current-password" type="password" autocomplete="current-password" required @bind-Value="_enable.CurrentPassword" />
+            </p>
+            <p>
+                <label for="oe-identity-two-factor-code">Code</label>
+                <InputText id="oe-identity-two-factor-code" inputmode="numeric" autocomplete="one-time-code" required @bind-Value="_enable.Code" />
+            </p>
+            <p><button type="submit" aria-busy="@Aria.Busy(_busy)" disabled="@_busy">Turn the authenticator on</button></p>
+        </EditForm>
+    }
+
+    @if (_error is not null)
+    {
+        <p role="alert">@IdentityMessages.DescribeForCurrentPassword(_error)</p>
+    }
+</section>
+
+@code {
+    private readonly EnableModel _enable = new();
+    private readonly TextModel _disable = new();
+    private TwoFactorSetupResponse? _setup;
+    private IReadOnlyList<string>? _recoveryCodes;
+    private string? _error;
+    private bool _busy;
+
+    /// <summary>True when the authenticator is on.</summary>
+    [Parameter]
+    public bool Enabled { get; set; }
+
+    /// <summary>Called after the authenticator is turned on or off.</summary>
+    [Parameter]
+    public EventCallback Changed { get; set; }
+
+    private async Task SetupAsync()
+    {
+        _busy = true;
+        var result = await Api.SetupTwoFactorAsync();
+        _busy = false;
+        _error = result.ErrorCode;
+        _setup = result.Value;
+    }
+
+    private async Task EnableAsync()
+    {
+        _busy = true;
+        var result = await Api.EnableTwoFactorAsync(new TwoFactorEnableRequest(_enable.Code, _enable.CurrentPassword));
+        _busy = false;
+        _enable.Code = string.Empty;
+        _enable.CurrentPassword = string.Empty;
+        _error = result.ErrorCode;
+        if (result.Value is { } codes)
+        {
+            _setup = null;
+            _recoveryCodes = codes.Codes;
+            await Changed.InvokeAsync();
+        }
+    }
+
+    private async Task DisableAsync()
+    {
+        _busy = true;
+        var result = await Api.DisableTwoFactorAsync(new TwoFactorDisableRequest(_disable.Value));
+        _busy = false;
+        _disable.Value = string.Empty;
+        _error = result.ErrorCode;
+        if (result.Succeeded)
+        {
+            _recoveryCodes = null;
+            await Changed.InvokeAsync();
+        }
+    }
+
+    private sealed class TextModel
+    {
+        public string Value { get; set; } = string.Empty;
+    }
+
+    private sealed class EnableModel
+    {
+        public string CurrentPassword { get; set; } = string.Empty;
+
+        public string Code { get; set; } = string.Empty;
+    }
+}

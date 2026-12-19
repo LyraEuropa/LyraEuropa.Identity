@@ -1,0 +1,89 @@
+@page "/account/register"
+@inject IdentityApiClient Api
+
+<section class="oe-identity oe-identity-register">
+    <h1>Create an account</h1>
+
+    @if (_features is { RegistrationOpen: false })
+    {
+        <p>Account creation is closed on this application.</p>
+    }
+    else if (_created)
+    {
+        @if (_awaitingEmail)
+        {
+            <p role="status">Check your e-mail: open the link we sent to finish.</p>
+        }
+        else if (_features?.EmailConfirmationRequired == true)
+        {
+            <p role="status">Your account is created. Open the link sent to your e-mail address to confirm it, then sign in.</p>
+        }
+        else
+        {
+            <p role="status">Your account is created.</p>
+        }
+        <p><a href="@IdentityPagePaths.Login">Sign in</a></p>
+    }
+    else
+    {
+        <EditForm Model="_model" OnValidSubmit="CreateAsync" FormName="oe-identity-register">
+            <p>
+                <label for="oe-identity-name">Display name</label>
+                <InputText id="oe-identity-name" autocomplete="name" required @bind-Value="_model.DisplayName" />
+            </p>
+            <p>
+                <label for="oe-identity-email">E-mail address</label>
+                <InputText id="oe-identity-email" type="email" autocomplete="username" required @bind-Value="_model.Email" />
+            </p>
+            <p>
+                <label for="oe-identity-password">Password</label>
+                <InputText id="oe-identity-password" type="password" autocomplete="new-password" required minlength="@(_features?.MinimumPasswordLength ?? 0)" @bind-Value="_model.Password" />
+                @if (_features is not null)
+                {
+                    <small>At least @_features.MinimumPasswordLength characters.</small>
+                }
+            </p>
+            <p><button type="submit" aria-busy="@Aria.Busy(_busy)" disabled="@_busy">Create the account</button></p>
+        </EditForm>
+        <p><a href="@IdentityPagePaths.Login">I already have an account</a></p>
+    }
+
+    @if (_error is not null)
+    {
+        <p role="alert">@IdentityMessages.Describe(_error)</p>
+    }
+</section>
+
+@code {
+    private readonly RegisterModel _model = new();
+    private IdentityFeatures? _features;
+    private string? _error;
+    private bool _busy;
+    private bool _created;
+    private bool _awaitingEmail;
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync() => _features = (await Api.GetFeaturesAsync()).Value;
+
+    private async Task CreateAsync()
+    {
+        _busy = true;
+        var result = await Api.RegisterAsync(new RegisterRequest(_model.Email, _model.Password, _model.DisplayName));
+        _busy = false;
+        _model.Password = string.Empty;
+        _error = result.ErrorCode;
+        _created = result.Succeeded;
+
+        // 202 without a profile: the server does not say whether the address already had an account, only that an e-mail follows.
+        _awaitingEmail = result.Succeeded && result.Status == System.Net.HttpStatusCode.Accepted;
+    }
+
+    private sealed class RegisterModel
+    {
+        public string DisplayName { get; set; } = string.Empty;
+
+        public string Email { get; set; } = string.Empty;
+
+        public string Password { get; set; } = string.Empty;
+    }
+}

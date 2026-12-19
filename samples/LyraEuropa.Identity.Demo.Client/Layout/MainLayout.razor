@@ -1,0 +1,51 @@
+@inherits LayoutComponentBase
+@inject IdentityApiClient Api
+@inject NavigationManager Navigation
+
+<header>
+    <strong>LyraEuropa.Identity demo</strong>
+    <nav aria-label="Main">
+        <a href="/">Home</a>
+        <AuthorizeView>
+            <Authorized>
+                <a href="@IdentityPagePaths.Profile">Account</a>
+                <a href="@IdentityPagePaths.Organizations">Organizations</a>
+                <a href="/notes">Notes</a>
+                @if (context.User.HasClaim(IdentityClaimTypes.Administrator, "true"))
+                {
+                    <a href="@IdentityPagePaths.AdminUsers">Users</a>
+                    <a href="@IdentityPagePaths.AdminRoles">Roles</a>
+                    <a href="@IdentityPagePaths.AdminImpersonations">Impersonations</a>
+                }
+                <span>Signed in as @context.User.Identity?.Name</span>
+                <button type="button" @onclick="SignOutAsync">Sign out</button>
+            </Authorized>
+            <NotAuthorized>
+                <a href="@IdentityPagePaths.Login">Sign in</a>
+                <a href="@IdentityPagePaths.Register">Create an account</a>
+            </NotAuthorized>
+        </AuthorizeView>
+    </nav>
+</header>
+@if (_signOutNotConfirmed)
+{
+    <p role="alert">
+        The server did not confirm the sign-out: the session may come back when this page is reloaded.
+        <button type="button" @onclick="SignOutAsync">Try again</button>
+    </p>
+}
+<ImpersonationBanner />
+<main>
+    @Body
+</main>
+
+@code {
+    private bool _signOutNotConfirmed;
+
+    private async Task SignOutAsync()
+    {
+        // The access token is forgotten whatever the answer; only a confirmed sign-out also closes the session cookie.
+        _signOutNotConfirmed = !(await Api.LogoutAsync()).Succeeded;
+        Navigation.NavigateTo(IdentityPagePaths.Login);
+    }
+}

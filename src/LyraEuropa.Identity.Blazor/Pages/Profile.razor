@@ -1,0 +1,109 @@
+@page "/account/profile"
+@attribute [Authorize]
+@inject IdentityApiClient Api
+
+<section class="oe-identity oe-identity-profile">
+    <h1>Your account</h1>
+
+    @* A refused profile shows only its alert below, not a loading status that never ends. *@
+    @if (_profile is null && _error is null)
+    {
+        <p role="status">Loading.</p>
+    }
+    else if (_profile is not null)
+    {
+        <section aria-labelledby="oe-identity-profile-name">
+            <h2 id="oe-identity-profile-name">Profile</h2>
+            <p>E-mail address: @_profile.Email @(_profile.EmailConfirmed ? "(confirmed)" : "(not confirmed)")</p>
+            <EditForm Model="_name" OnValidSubmit="SaveNameAsync" FormName="oe-identity-profile-name">
+                <p>
+                    <label for="oe-identity-display-name">Display name</label>
+                    <InputText id="oe-identity-display-name" autocomplete="name" required @bind-Value="_name.Value" />
+                </p>
+                <p><button type="submit" aria-busy="@Aria.Busy(_busy)" disabled="@_busy">Save</button></p>
+            </EditForm>
+        </section>
+
+        <section aria-labelledby="oe-identity-profile-password">
+            <h2 id="oe-identity-profile-password">Password</h2>
+            <EditForm Model="_password" OnValidSubmit="ChangePasswordAsync" FormName="oe-identity-profile-password">
+                <p>
+                    <label for="oe-identity-current-password">Current password</label>
+                    <InputText id="oe-identity-current-password" type="password" autocomplete="current-password" required @bind-Value="_password.Current" />
+                </p>
+                <p>
+                    <label for="oe-identity-new-password">New password</label>
+                    <InputText id="oe-identity-new-password" type="password" autocomplete="new-password" required @bind-Value="_password.Next" />
+                </p>
+                <p><button type="submit" aria-busy="@Aria.Busy(_busy)" disabled="@_busy">Change the password</button></p>
+            </EditForm>
+        </section>
+
+        <TwoFactorSettings Enabled="_profile.TwoFactorEnabled" Changed="ReloadAsync" />
+    }
+
+    @if (_status is not null)
+    {
+        <p role="status">@_status</p>
+    }
+    @if (_error is not null)
+    {
+        <p role="alert">@IdentityMessages.DescribeForCurrentPassword(_error)</p>
+    }
+</section>
+
+@code {
+    private readonly TextModel _name = new();
+    private readonly PasswordModel _password = new();
+    private UserProfile? _profile;
+    private string? _status;
+    private string? _error;
+    private bool _busy;
+
+    /// <inheritdoc />
+    protected override Task OnInitializedAsync() => ReloadAsync();
+
+    private async Task ReloadAsync()
+    {
+        var result = await Api.GetMeAsync();
+        _error = result.ErrorCode;
+        _profile = result.Value;
+        _name.Value = _profile?.DisplayName ?? string.Empty;
+    }
+
+    private async Task SaveNameAsync()
+    {
+        _busy = true;
+        var result = await Api.UpdateProfileAsync(new UpdateProfileRequest(_name.Value));
+        _busy = false;
+        Report(result, "Your display name is saved.");
+    }
+
+    private async Task ChangePasswordAsync()
+    {
+        _busy = true;
+        var result = await Api.ChangePasswordAsync(new ChangePasswordRequest(_password.Current, _password.Next));
+        _busy = false;
+        _password.Current = string.Empty;
+        _password.Next = string.Empty;
+        Report(result, "Your password is changed.");
+    }
+
+    private void Report(IdentityCallResult result, string success)
+    {
+        _error = result.ErrorCode;
+        _status = result.Succeeded ? success : null;
+    }
+
+    private sealed class TextModel
+    {
+        public string Value { get; set; } = string.Empty;
+    }
+
+    private sealed class PasswordModel
+    {
+        public string Current { get; set; } = string.Empty;
+
+        public string Next { get; set; } = string.Empty;
+    }
+}

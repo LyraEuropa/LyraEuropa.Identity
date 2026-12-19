@@ -1,0 +1,11 @@
+{
+  "$comment": "Definitive coverage gaps of the shipped assemblies: lines and branches no test can reach, each with its reason. lines and branches are the exact gaps admitted for the file (path relative to the repository root); eng/Test-Coverage.ps1 fails when the file has more, and when it has fewer (lower or remove the entry). A gap admitted neither here nor in eng/coverage-baseline.json fails the gate.",
+  "exceptions": [
+    {
+      "file": "src/LyraEuropa.Identity.Blazor/IdentityClientPlatform.cs",
+      "lines": 0,
+      "branches": 1,
+      "reason": "The true outcome of OperatingSystem.IsBrowser() only happens in a WebAssembly runtime; the test host runs on the desktop runtime, where the test switch takes that path instead."
+    }
+  ]
+}

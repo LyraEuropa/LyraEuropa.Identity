@@ -1,0 +1,196 @@
+@page "/admin/users"
+@attribute [Authorize(Policy = IdentityClientPolicies.Administrator)]
+@inject IdentityAdminClient Admin
+@inject IdentityApiClient Api
+
+<section class="oe-identity oe-identity-admin-users">
+    <h1>Users</h1>
+
+    <form role="search" @onsubmit="SearchAsync" @onsubmit:preventDefault>
+        <label for="oe-identity-user-search">Search by e-mail address or name</label>
+        <input id="oe-identity-user-search" type="search" @bind="_search" />
+        <button type="submit" aria-busy="@Aria.Busy(_busy)" disabled="@_busy">Search</button>
+    </form>
+
+    @if (_page is not null)
+    {
+        <p>@_page.Total users.</p>
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">E-mail address</th>
+                    <th scope="col">State</th>
+                    <th scope="col">Last sign-in</th>
+                    <th scope="col">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var user in _page.Items)
+                {
+                    <tr>
+                        <td>@user.DisplayName</td>
+                        <td>@user.Email</td>
+                        <td>@State(user)</td>
+                        <td>@(user.LastLoginAt?.ToUniversalTime().ToString("yyyy-MM-dd HH:mm 'UTC'", System.Globalization.CultureInfo.InvariantCulture) ?? "Never")</td>
+                        <td>
+                            <button type="button" disabled="@_busy" @onclick="() => ToggleDisabledAsync(user)">@(user.IsDisabled ? "Enable" : "Disable")</button>
+                            <button type="button" disabled="@_busy" @onclick="() => ToggleAdministratorAsync(user)">@(user.IsAdministrator ? "Remove administrator" : "Make administrator")</button>
+                            <button type="button" disabled="@_busy" @onclick="() => SendResetAsync(user)">Send a reset link</button>
+                            <button type="button" disabled="@_busy" @onclick="() => _roleTarget = user">Roles</button>
+                            @if (_impersonationEnabled && !user.IsAdministrator && !user.IsDisabled)
+                            {
+                                <button type="button" disabled="@_busy" @onclick="() => _viewAsTarget = user">View as</button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <nav aria-label="Pages">
+            <button type="button" disabled="@(_skip == 0 || _busy)" @onclick="() => MoveAsync(-PageSize)">Previous</button>
+            <button type="button" disabled="@(_skip + PageSize >= _page.Total || _busy)" @onclick="() => MoveAsync(PageSize)">Next</button>
+        </nav>
+    }
+
+    @if (_roleTarget is not null && _roles is not null)
+    {
+        <section aria-labelledby="oe-identity-user-roles">
+            <h2 id="oe-identity-user-roles">Application-wide role of @_roleTarget.DisplayName</h2>
+            <p>
+                <label for="oe-identity-user-role">Role</label>
+                <select id="oe-identity-user-role" @bind="_roleId">
+                    <option value="">Choose a role</option>
+                    @foreach (var role in _roles)
+                    {
+                        <option value="@role.Id">@role.Name (@string.Join(", ", role.Permissions))</option>
+                    }
+                </select>
+            </p>
+            <p>
+                <button type="button" disabled="@(_busy || _roleId is null)" @onclick="() => ChangeRoleAsync(give: true)">Give the role</button>
+                <button type="button" disabled="@(_busy || _roleId is null)" @onclick="() => ChangeRoleAsync(give: false)">Take the role away</button>
+            </p>
+        </section>
+    }
+
+    @if (_viewAsTarget is not null)
+    {
+        <ViewAsForm @key="_viewAsTarget.Id" TargetId="_viewAsTarget.Id" TargetName="@_viewAsTarget.DisplayName" TargetEmail="@_viewAsTarget.Email"
+                    OnCancel="() => _viewAsTarget = null" />
+    }
+
+    @if (_status is not null)
+    {
+        <p role="status">@_status</p>
+    }
+    @if (_error is not null)
+    {
+        <p role="alert">@IdentityMessages.Describe(_error)</p>
+    }
+</section>
+
+@code {
+    private const int PageSize = 25;
+    private PagedResult<UserSummary>? _page;
+    private string? _search;
+    private string? _status;
+    private string? _error;
+    private int _skip;
+    private bool _busy;
+    private List<RoleSummary>? _roles;
+    private UserSummary? _roleTarget;
+    private Guid? _roleId;
+    private bool _impersonationEnabled;
+    private UserSummary? _viewAsTarget;
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        var roles = await Admin.ListRolesAsync();
+        _roles = roles.Value;
+        _error ??= roles.ErrorCode;
+        _impersonationEnabled = (await Api.GetFeaturesAsync()).Value?.ImpersonationEnabled == true;
+    }
+
+    private async Task ChangeRoleAsync(bool give)
+    {
+        var request = new AssignRoleRequest(_roleTarget!.Id, _roleId!.Value, null);
+        _busy = true;
+        var result = give ? await Admin.AssignRoleAsync(request) : await Admin.UnassignRoleAsync(request);
+        _busy = false;
+        _error = result.ErrorCode;
+        _status = result.Succeeded ? (give ? $"Role given to {_roleTarget.Email}." : $"Role taken away from {_roleTarget.Email}.") : null;
+    }
+
+    private Task SearchAsync()
+    {
+        _skip = 0;
+        return LoadAsync();
+    }
+
+    private Task MoveAsync(int delta)
+    {
+        _skip = Math.Max(0, _skip + delta);
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _busy = true;
+        var result = await Admin.ListUsersAsync(_skip, PageSize, _search);
+        _busy = false;
+        _error = result.ErrorCode;
+        _page = result.Value ?? _page;
+    }
+
+    private async Task ToggleDisabledAsync(UserSummary user) =>
+        await ActAsync(Admin.SetDisabledAsync(user.Id, !user.IsDisabled), user.IsDisabled ? "Account enabled." : "Account disabled; its sessions are closed.");
+
+    private async Task ToggleAdministratorAsync(UserSummary user) =>
+        await ActAsync(Admin.SetAdministratorAsync(user.Id, !user.IsAdministrator), "Administrator flag changed.");
+
+    private async Task SendResetAsync(UserSummary user)
+    {
+        _busy = true;
+        var result = await Admin.SendPasswordResetAsync(user.Id);
+        _busy = false;
+        _error = result.ErrorCode;
+        _status = result.Succeeded ? $"A reset link was sent to {user.Email}." : null;
+    }
+
+    private async Task ActAsync(Task<IdentityCallResult<UserSummary>> call, string success)
+    {
+        _busy = true;
+        var result = await call;
+        _busy = false;
+        _error = result.ErrorCode;
+        _status = result.Succeeded ? success : null;
+        if (result.Succeeded)
+        {
+            await LoadAsync();
+        }
+    }
+
+    private static string State(UserSummary user)
+    {
+        var parts = new List<string> { user.IsDisabled ? "Disabled" : "Active" };
+        if (user.IsAdministrator)
+        {
+            parts.Add("administrator");
+        }
+
+        if (!user.EmailConfirmed)
+        {
+            parts.Add("address not confirmed");
+        }
+
+        if (user.TwoFactorEnabled)
+        {
+            parts.Add("authenticator on");
+        }
+
+        return string.Join(", ", parts);
+    }
+}

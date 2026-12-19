@@ -1,0 +1,63 @@
+@* Permanent banner while the user views the application as someone else. Put it in the layout, above the page body: it renders
+   nothing for a user acting as itself, and follows every change of the session (start, renewal, stop, expiry). *@
+@inject IdentityImpersonationClient Impersonation
+@inject NavigationManager Navigation
+
+@if (_actor is not null)
+{
+    <aside class="oe-identity oe-identity-impersonation-banner" aria-labelledby="oe-identity-impersonation-status">
+        <p id="oe-identity-impersonation-status" role="status">
+            You are viewing the application as <strong>@_targetName</strong>@(_targetEmail is null ? "." : $" ({_targetEmail}).")
+            @if (_actor.Email.Length > 0)
+            {
+                <span>@($" You are signed in as {_actor.Name} ({_actor.Email}).")</span>
+            }
+        </p>
+        <button type="button" aria-busy="@Aria.Busy(_busy)" disabled="@_busy" @onclick="StopAsync">Stop viewing as this user</button>
+        @if (_error is not null)
+        {
+            <p role="alert">@IdentityMessages.Describe(_error)</p>
+        }
+    </aside>
+}
+
+@code {
+    private string? _targetName;
+    private string? _targetEmail;
+    private ImpersonationActor? _actor;
+    private bool _busy;
+    private string? _error;
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    /// <summary>Page opened once the impersonation stops. Default: the application root.</summary>
+    [Parameter]
+    public string StoppedPath { get; set; } = "/";
+
+    /// <inheritdoc />
+    protected override async Task OnParametersSetAsync()
+    {
+        // A banner that silently shows nothing would hide an impersonation: a missing authentication state fails loudly instead.
+        var authenticationState = AuthenticationState ?? throw new InvalidOperationException(
+            $"{nameof(ImpersonationBanner)} needs a cascading Task<AuthenticationState>: register AddCascadingAuthenticationState() "
+            + "or wrap the layout in CascadingAuthenticationState.");
+        var user = (await authenticationState).User;
+        _actor = ImpersonationClaims.ReadActor(user);
+        _targetName = user.FindFirst(IdentityClaimTypes.Name)?.Value ?? "another user";
+        _targetEmail = user.FindFirst(IdentityClaimTypes.Email)?.Value;
+        _error = _actor is null ? null : _error;
+    }
+
+    private async Task StopAsync()
+    {
+        _busy = true;
+        var result = await Impersonation.StopAsync();
+        _busy = false;
+        _error = result.ErrorCode;
+        if (result.Succeeded)
+        {
+            Navigation.NavigateTo(StoppedPath);
+        }
+    }
+}

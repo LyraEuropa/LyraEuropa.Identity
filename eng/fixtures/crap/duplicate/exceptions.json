@@ -1,0 +1,1 @@
+{ "exceptions": [ { "method": "Fixture.Table::LoadAsync", "complexity": 40, "reason": "Fixture: first entry." }, { "method": "Fixture.Table::LoadAsync", "complexity": 40, "reason": "Fixture: the same method again." } ] }

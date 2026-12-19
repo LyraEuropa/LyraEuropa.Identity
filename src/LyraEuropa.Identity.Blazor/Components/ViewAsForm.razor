@@ -1,0 +1,63 @@
+@* Asks the reason and starts viewing the application as one user. The server decides whether the caller may; a refusal is shown here. *@
+@inject IdentityImpersonationClient Impersonation
+@inject NavigationManager Navigation
+
+<section class="oe-identity oe-identity-view-as" aria-labelledby="oe-identity-view-as">
+    <h2 id="oe-identity-view-as">View the application as @TargetName</h2>
+    <p>
+        You will see what @TargetEmail sees until you stop, sign out or the time runs out. Changes to the account itself are refused, and
+        the reason is kept in the audit trail.
+    </p>
+    <form @onsubmit="StartAsync" @onsubmit:preventDefault>
+        <label for="oe-identity-view-as-reason">Reason</label>
+        <textarea id="oe-identity-view-as-reason" required maxlength="@StartImpersonationRequest.MaximumReasonLength" @bind="_reason"></textarea>
+        <button type="submit" aria-busy="@Aria.Busy(_busy)" disabled="@(_busy || string.IsNullOrWhiteSpace(_reason))">Start viewing as this user</button>
+        <button type="button" disabled="@_busy" @onclick="OnCancel">Cancel</button>
+    </form>
+    @if (_error is not null)
+    {
+        <p role="alert">@IdentityMessages.Describe(_error)</p>
+    }
+</section>
+
+@code {
+    private string? _reason;
+    private string? _error;
+    private bool _busy;
+
+    /// <summary>The user to view the application as.</summary>
+    [Parameter, EditorRequired]
+    public Guid TargetId { get; set; }
+
+    /// <summary>Display name of the user.</summary>
+    [Parameter, EditorRequired]
+    public string TargetName { get; set; } = string.Empty;
+
+    /// <summary>E-mail address of the user.</summary>
+    [Parameter, EditorRequired]
+    public string TargetEmail { get; set; } = string.Empty;
+
+    /// <summary>The organization the caller manages and the user belongs to; null for an administrator of the whole application.</summary>
+    [Parameter]
+    public Guid? OrganizationId { get; set; }
+
+    /// <summary>Called when the caller gives up.</summary>
+    [Parameter]
+    public EventCallback OnCancel { get; set; }
+
+    /// <summary>Page opened once the impersonation starts. Default: the application root, now seen as the user.</summary>
+    [Parameter]
+    public string StartedPath { get; set; } = "/";
+
+    private async Task StartAsync()
+    {
+        _busy = true;
+        var result = await Impersonation.StartAsync(new StartImpersonationRequest(TargetId, OrganizationId, _reason!.Trim()));
+        _busy = false;
+        _error = result.ErrorCode;
+        if (result.Succeeded)
+        {
+            Navigation.NavigateTo(StartedPath);
+        }
+    }
+}

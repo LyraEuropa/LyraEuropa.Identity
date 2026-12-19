@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>LyraEuropa.Identity.Contracts</PackageId>
+    <Description>Request and response types shared by the LyraEuropa.Identity server and its Blazor client. No dependency.</Description>
+    <PackageTags>identity;authentication;contracts</PackageTags>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+</Project>

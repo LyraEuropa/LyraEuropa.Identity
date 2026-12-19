@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="coverlet.MTP" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    <PackageReference Include="bunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/LyraEuropa.Identity.Blazor/LyraEuropa.Identity.Blazor.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="System.Net" />
+    <Using Include="Microsoft.Extensions.DependencyInjection" />
+    <Using Include="LyraEuropa.Identity.Contracts" />
+    <Using Include="LyraEuropa.Identity.Blazor.Pages" />
+    <Using Include="LyraEuropa.Identity.Blazor.Tests.AdminFixtures" Static="true" />
+    <Using Include="LyraEuropa.Identity.Blazor.Tests.PageElements" Static="true" />
+  </ItemGroup>
+</Project>

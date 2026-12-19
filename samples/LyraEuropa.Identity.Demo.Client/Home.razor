@@ -1,0 +1,12 @@
+@page "/"
+
+<h1>LyraEuropa.Identity demo</h1>
+<p>Accounts, sessions, two-factor sign-in, organizations, roles and resource permissions, served by the demo host.</p>
+<AuthorizeView>
+    <Authorized>
+        <p>You are signed in as @context.User.Identity?.Name.</p>
+    </Authorized>
+    <NotAuthorized>
+        <p>You are not signed in.</p>
+    </NotAuthorized>
+</AuthorizeView>

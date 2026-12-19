@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/LyraEuropa.Identity.Contracts/LyraEuropa.Identity.Contracts.csproj" />
+    <Project Path="src/LyraEuropa.Identity/LyraEuropa.Identity.csproj" />
+    <Project Path="src/LyraEuropa.Identity.Blazor/LyraEuropa.Identity.Blazor.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/LyraEuropa.Identity.Demo/LyraEuropa.Identity.Demo.csproj" />
+    <Project Path="samples/LyraEuropa.Identity.Demo.Client/LyraEuropa.Identity.Demo.Client.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/LyraEuropa.Identity.Tests/LyraEuropa.Identity.Tests.csproj" />
+    <Project Path="tests/LyraEuropa.Identity.Blazor.Tests/LyraEuropa.Identity.Blazor.Tests.csproj" />
+  </Folder>
+</Solution>

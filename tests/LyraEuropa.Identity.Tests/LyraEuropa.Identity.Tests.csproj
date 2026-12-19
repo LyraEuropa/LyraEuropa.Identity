@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="coverlet.MTP" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/LyraEuropa.Identity/LyraEuropa.Identity.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="System.Net" />
+    <Using Include="Microsoft.EntityFrameworkCore" />
+    <Using Include="Microsoft.Extensions.DependencyInjection" />
+    <Using Include="LyraEuropa.Identity.Contracts" />
+    <Using Include="LyraEuropa.Identity.Data" />
+    <Using Include="LyraEuropa.Identity.DependencyInjection" />
+    <Using Include="LyraEuropa.Identity.Routing" />
+    <Using Include="LyraEuropa.Identity.Internal" />
+    <Using Include="LyraEuropa.Identity.Tests.Infrastructure" />
+    <Using Include="LyraEuropa.Identity.Tests.Infrastructure.IdentityTestHost" Static="true" />
+    <Using Include="LyraEuropa.Identity.Tests.Infrastructure.TwoFactorActions" Static="true" />
+  </ItemGroup>
+</Project>
